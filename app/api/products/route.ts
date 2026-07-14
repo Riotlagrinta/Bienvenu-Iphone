@@ -44,15 +44,29 @@ export async function GET() {
   }
 }
 
+import { z } from "zod";
+
+const updateProductSchema = z.object({
+  id: z.string().trim().min(1, "Product ID required"),
+  price: z.number().nonnegative().optional(),
+  stockQuantity: z.number().int().nonnegative().optional(),
+  image: z.string().optional().nullable(),
+});
+
 // PATCH /api/products : Mettre à jour un produit (prix, stock, photo)
 export async function PATCH(request: Request) {
   try {
-    const body = await request.json();
-    const { id, price, stockQuantity, image } = body;
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = updateProductSchema.safeParse(rawBody);
 
-    if (!id) {
-      return NextResponse.json({ error: "Product ID required" }, { status: 400 });
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: "Données de modification de produit invalides", details: parseResult.error.flatten() },
+        { status: 400 }
+      );
     }
+
+    const { id, price, stockQuantity, image } = parseResult.data;
 
     const updateData: any = {};
     if (price !== undefined) {

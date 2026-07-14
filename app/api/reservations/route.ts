@@ -3,6 +3,12 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 
+import { z } from "zod";
+
+const reservationSchema = z.object({
+  productId: z.string().trim().min(1, "L'identifiant du produit est requis"),
+});
+
 const JWT_SECRET = process.env.JWT_SECRET || "bienvenu-iphone-local-secret-key-123456";
 
 export async function POST(request: Request) {
@@ -30,12 +36,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Profil utilisateur introuvable" }, { status: 404 });
     }
 
-    // 2. Extraire le produit
-    const { productId } = await request.json();
+    // 2. Extraire et valider le produit
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = reservationSchema.safeParse(rawBody);
 
-    if (!productId) {
-      return NextResponse.json({ error: "L'identifiant du produit est requis" }, { status: 400 });
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: "Réservation invalide", details: parseResult.error.flatten() },
+        { status: 400 }
+      );
     }
+
+    const { productId } = parseResult.data;
 
     // 3. Vérifier le produit et ses stocks
     const product = await prisma.product.findUnique({

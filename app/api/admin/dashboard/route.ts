@@ -117,6 +117,23 @@ export async function GET() {
   }
 }
 
+import { z } from "zod";
+
+const adminDashboardPatchSchema = z.object({
+  orderId: z.string().optional(),
+  status: z.string().optional(),
+  paymentStatus: z.string().optional(),
+  fulfillmentStatus: z.string().optional(),
+  reservationId: z.string().optional(),
+  reservationStatus: z.enum(["PENDING", "APPROVED", "REJECTED", "EXPIRED", "COMPLETED"]).optional(),
+  tradeInId: z.string().optional(),
+  tradeInStatus: z.enum(["SUBMITTED", "UNDER_REVIEW", "APPROVED", "REJECTED", "CLOSED"]).optional(),
+  finalPrice: z.number().nonnegative().optional(),
+  profileId: z.string().optional(),
+  profileRole: z.enum(["CUSTOMER", "SELLER", "ADMIN"]).optional(),
+  profileIsActive: z.boolean().optional(),
+});
+
 export async function PATCH(request: Request) {
   try {
     const authId = await checkAdminAuth();
@@ -124,7 +141,16 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Accès non autorisé" }, { status: 403 });
     }
 
-    const body = await request.json();
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = adminDashboardPatchSchema.safeParse(rawBody);
+
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: "Données d'administration invalides", details: parseResult.error.flatten() },
+        { status: 400 }
+      );
+    }
+
     const { 
       orderId, 
       status, 
@@ -134,10 +160,11 @@ export async function PATCH(request: Request) {
       reservationStatus, 
       tradeInId, 
       tradeInStatus,
+      finalPrice,
       profileId,
       profileRole,
       profileIsActive
-    } = body;
+    } = parseResult.data;
 
     // A. Mise à jour d'une commande
     if (orderId) {
@@ -170,7 +197,7 @@ export async function PATCH(request: Request) {
       const updatedRes = await prisma.$transaction(async (tx) => {
         const res = await tx.reservation.update({
           where: { id: reservationId },
-          data: { status: reservationStatus },
+          data: { status: reservationStatus as any },
         });
 
         if (shouldRestoreStock) {
@@ -196,12 +223,10 @@ export async function PATCH(request: Request) {
 
     // C. Mise à jour d'un échange (Trade-in)
     if (tradeInId && tradeInStatus) {
-      const finalPrice = body.finalPrice;
-
       const updatedTrade = await prisma.$transaction(async (tx) => {
         const trade = await tx.tradeInRequest.update({
           where: { id: tradeInId },
-          data: { status: tradeInStatus },
+          data: { status: tradeInStatus as any },
         });
 
         // Si le statut est APPROVED et qu'un prix final est fourni, on crée ou met à jour l'offre

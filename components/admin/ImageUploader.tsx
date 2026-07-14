@@ -24,9 +24,7 @@ export default function ImageUploader({
     if (e.target.files && e.target.files.length > 0) {
       const file = e.target.files[0];
       const reader = new FileReader();
-      reader.addEventListener("load", () =>
-        setImageSrc(reader.result?.toString() || null)
-      );
+      reader.onload = () => setImageSrc(reader.result?.toString() || null);
       reader.readAsDataURL(file);
     }
   };

@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
 
+import { z } from "zod";
+
+const loginSchema = z.object({
+  email: z.string().trim().email("Adresse email invalide").max(255),
+  password: z.string().min(1, "Mot de passe requis").max(100),
+});
+
 const JWT_SECRET = process.env.JWT_SECRET || "bienvenu-iphone-local-secret-key-123456";
 
 function hashPassword(password: string): string {
@@ -11,14 +18,17 @@ function hashPassword(password: string): string {
 
 export async function POST(request: Request) {
   try {
-    const { email, password } = await request.json();
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = loginSchema.safeParse(rawBody);
 
-    if (!email || !password) {
+    if (!parseResult.success) {
       return NextResponse.json(
-        { error: "Veuillez fournir un e-mail et un mot de passe" },
+        { error: "Données de connexion invalides", details: parseResult.error.flatten() },
         { status: 400 }
       );
     }
+
+    const { email, password } = parseResult.data;
 
     // Trouver l'utilisateur par email
     let profile = await prisma.profile.findFirst({

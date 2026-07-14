@@ -24,7 +24,8 @@
     "react": "19.0.0",
     "react-dom": "19.0.0",
     "react-easy-crop": "^6.1.0",
-    "vercel": "^56.1.0"
+    "vercel": "^56.1.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@types/node": "^24.3.0",

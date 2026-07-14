@@ -2,20 +2,33 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 
+import { z } from "zod";
+
+const registerSchema = z.object({
+  fullName: z.string().trim().min(2, "Le nom doit contenir au moins 2 caractères").max(100),
+  email: z.string().trim().email("Adresse email invalide").max(255),
+  phone: z.string().trim().max(30).optional().nullable(),
+  password: z.string().min(6, "Le mot de passe doit contenir au moins 6 caractères").max(100),
+  role: z.enum(["CUSTOMER", "SELLER", "ADMIN"]).optional(),
+});
+
 function hashPassword(password: string): string {
   return crypto.createHash("sha256").update(password).digest("hex");
 }
 
 export async function POST(request: Request) {
   try {
-    const { fullName, email, phone, password, role } = await request.json();
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = registerSchema.safeParse(rawBody);
 
-    if (!fullName || !email || !password) {
+    if (!parseResult.success) {
       return NextResponse.json(
-        { error: "Tous les champs obligatoires doivent être remplis (Nom, Email, Mot de passe)" },
+        { error: "Données d'inscription invalides", details: parseResult.error.flatten() },
         { status: 400 }
       );
     }
+
+    const { fullName, email, phone, password, role } = parseResult.data;
 
     // Vérifier si l'utilisateur existe déjà
     const existingUser = await prisma.profile.findFirst({

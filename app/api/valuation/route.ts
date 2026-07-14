@@ -3,6 +3,18 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 
+import { z } from "zod";
+
+const valuationSchema = z.object({
+  deviceModel: z.string().trim().min(1, "Modèle d'appareil requis").max(100),
+  batteryHealth: z.union([z.string(), z.number()]).optional().nullable(),
+  deviceStorage: z.union([z.string(), z.number()]).optional().nullable(),
+  deviceCondition: z.string().trim().max(100).optional().nullable(),
+  estimatedMin: z.number().nonnegative(),
+  estimatedMax: z.number().nonnegative(),
+  notes: z.string().max(500).optional().nullable(),
+});
+
 const JWT_SECRET = process.env.JWT_SECRET || "bienvenu-iphone-local-secret-key-123456";
 
 export async function POST(request: Request) {
@@ -21,11 +33,17 @@ export async function POST(request: Request) {
       }
     }
 
-    const { deviceModel, batteryHealth, deviceStorage, deviceCondition, estimatedMin, estimatedMax, notes } = await request.json();
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = valuationSchema.safeParse(rawBody);
 
-    if (!deviceModel || estimatedMin === undefined || estimatedMax === undefined) {
-      return NextResponse.json({ error: "Modèle et valeurs d'estimation requis" }, { status: 400 });
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: "Données d'estimation invalides", details: parseResult.error.flatten() },
+        { status: 400 }
+      );
     }
+
+    const { deviceModel, batteryHealth, deviceStorage, deviceCondition, estimatedMin, estimatedMax, notes } = parseResult.data;
 
     // Créer le rapport d'estimation
     const report = await prisma.valuationReport.create({

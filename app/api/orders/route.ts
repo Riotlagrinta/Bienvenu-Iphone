@@ -3,6 +3,28 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 
+import { z } from "zod";
+
+const orderItemSchema = z.object({
+  product: z.object({
+    id: z.string().min(1),
+    title: z.string().optional(),
+  }),
+  quantity: z.number().int().min(1).max(100),
+});
+
+const createOrderSchema = z.object({
+  firstName: z.string().trim().min(1, "Prénom requis").max(100),
+  lastName: z.string().trim().min(1, "Nom requis").max(100),
+  phone: z.string().trim().min(5, "Numéro de téléphone invalide").max(30),
+  city: z.string().trim().min(1).max(100).optional().default("Lomé"),
+  address: z.string().trim().min(1, "Adresse requise").max(255),
+  paymentMethod: z.string().optional(),
+  mobileNumber: z.string().trim().max(30).optional().nullable(),
+  notes: z.string().max(500).optional().nullable(),
+  items: z.array(orderItemSchema).min(1, "Le panier ne peut pas être vide"),
+});
+
 const JWT_SECRET = process.env.JWT_SECRET || "bienvenu-iphone-local-secret-key-123456";
 
 export async function POST(request: Request) {
@@ -30,12 +52,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Profil utilisateur introuvable" }, { status: 404 });
     }
 
-    // 2. Extraire les données de la requête
-    const { firstName, lastName, phone, city, address, paymentMethod, mobileNumber, notes, items } = await request.json();
+    // 2. Extraire et valider les données de la requête
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = createOrderSchema.safeParse(rawBody);
 
-    if (!firstName || !lastName || !phone || !address || !items || items.length === 0) {
-      return NextResponse.json({ error: "Champs obligatoires manquants ou panier vide" }, { status: 400 });
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: "Données de commande invalides", details: parseResult.error.flatten() },
+        { status: 400 }
+      );
     }
+
+    const { firstName, lastName, phone, city, address, paymentMethod, mobileNumber, notes, items } = parseResult.data;
 
     const orderItemsToCreate: {
       productId: string;

@@ -3,6 +3,20 @@ import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import jwt from "jsonwebtoken";
 
+import { z } from "zod";
+
+const tradeInSchema = z.object({
+  deviceModel: z.string().trim().min(1, "Le modèle de l'appareil est requis").max(100),
+  deviceColor: z.string().trim().max(50).optional().nullable(),
+  deviceStorage: z.union([z.string(), z.number()]).transform(val => String(val)),
+  deviceCondition: z.string().trim().max(50).optional().nullable(),
+  deviceDescription: z.string().max(1000).optional().nullable(),
+  photos: z.object({
+    front: z.string().optional().nullable(),
+    back: z.string().optional().nullable(),
+  }).optional().nullable(),
+});
+
 const JWT_SECRET = process.env.JWT_SECRET || "bienvenu-iphone-local-secret-key-123456";
 
 export async function POST(request: Request) {
@@ -30,12 +44,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Profil utilisateur introuvable" }, { status: 404 });
     }
 
-    // 2. Extraire les données
-    const { deviceModel, deviceColor, deviceStorage, deviceCondition, deviceDescription, photos } = await request.json();
+    // 2. Extraire et valider les données
+    const rawBody = await request.json().catch(() => null);
+    const parseResult = tradeInSchema.safeParse(rawBody);
 
-    if (!deviceModel) {
-      return NextResponse.json({ error: "Le modèle de l'appareil est requis" }, { status: 400 });
+    if (!parseResult.success) {
+      return NextResponse.json(
+        { error: "Données de reprise invalides", details: parseResult.error.flatten() },
+        { status: 400 }
+      );
     }
+
+    const { deviceModel, deviceColor, deviceStorage, deviceCondition, deviceDescription, photos } = parseResult.data;
 
     // Traduire la condition pour la base
     let conditionLabel = "Bon état";
