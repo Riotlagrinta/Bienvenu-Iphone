@@ -1,0 +1,24 @@
+{
+  "name": "Bienvenu iPhone",
+  "short_name": "Bienvenu IP",
+  "description": "Boutique premium d'iPhone au Togo - Paiements locaux et Echanges",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/products/iphone-17-pro-max.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/products/iphone-17-pro-max.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}

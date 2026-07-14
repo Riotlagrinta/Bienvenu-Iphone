@@ -1,0 +1,452 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  ADMIN
+  SELLER
+}
+
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  OUT_OF_STOCK
+  ARCHIVED
+}
+
+enum ProductCondition {
+  NEW
+  REFURBISHED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum ReservationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXPIRED
+  COMPLETED
+}
+
+enum TradeInStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  CLOSED
+}
+
+enum TradeInOfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum MessageStatus {
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+enum CartStatus {
+  ACTIVE
+  CONVERTED
+  ABANDONED
+}
+
+enum InventoryMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+enum ValuationMethod {
+  MANUAL
+  RULE_BASED
+  AI_ASSISTED
+}
+
+enum FulfillmentStatus {
+  PENDING
+  PACKING
+  READY
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model Profile {
+  id         String   @id @default(cuid())
+  authUserId String   @unique
+  fullName   String
+  phone      String?  @unique
+  email      String?  @unique
+  role       Role     @default(CUSTOMER)
+  avatarUrl  String?
+  passwordHash String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  cart            Cart?
+  orders          Order[]
+  reservations    Reservation[]
+  tradeInRequests TradeInRequest[]
+  valuationReports ValuationReport[]
+  messages        Message[]
+  auditLogs       AuditLog[]
+
+  @@index([role])
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  icon        String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products Product[]
+}
+
+model Brand {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products        Product[]
+  valuationRules   ValuationRule[]
+}
+
+model Product {
+  id            String           @id @default(cuid())
+  title         String
+  slug          String           @unique
+  description   String?
+  brandId       String
+  categoryId    String
+  condition     ProductCondition
+  status        ProductStatus    @default(DRAFT)
+  basePrice     Decimal          
+  salePrice     Decimal          
+  currency      String           @default("XOF")
+  stockQuantity Int              @default(0)
+  isFeatured    Boolean          @default(false)
+  isPublished   Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  brand                Brand                @relation(fields: [brandId], references: [id])
+  category             Category             @relation(fields: [categoryId], references: [id])
+  images               ProductImage[]
+  specifications       ProductSpecification[]
+  inventoryMovements   InventoryMovement[]
+  cartItems            CartItem[]
+  orderItems           OrderItem[]
+  reservation          Reservation[]
+  tradeInOfferProduct  TradeInOffer[]       @relation("TradeInOfferProduct")
+
+  @@index([brandId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([condition])
+}
+
+model ProductImage {
+  id        String   @id @default(cuid())
+  productId String
+  url       String
+  alt       String?
+  sortOrder Int      @default(0)
+  isPrimary Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+model ProductSpecification {
+  id        String   @id @default(cuid())
+  productId String
+  key       String
+  value     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@unique([productId, key])
+}
+
+model InventoryMovement {
+  id         String                 @id @default(cuid())
+  productId  String
+  type       InventoryMovementType
+  quantity   Int
+  reason     String
+  referenceId String?
+  createdAt  DateTime               @default(now())
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([type])
+}
+
+model Cart {
+  id        String      @id @default(cuid())
+  profileId String      @unique
+  status    CartStatus  @default(ACTIVE)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  profile Profile    @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  items   CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int      @default(1)
+  unitPrice Decimal  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([cartId])
+  @@index([productId])
+  @@unique([cartId, productId])
+}
+
+model Order {
+  id               String      @id @default(cuid())
+  orderNumber      String      @unique
+  profileId        String
+  status           OrderStatus  @default(PENDING)
+  paymentStatus    PaymentStatus @default(PENDING)
+  fulfillmentStatus FulfillmentStatus @default(PENDING)
+  subtotal         Decimal      
+  deliveryFee      Decimal       @default(0)
+  discountAmount   Decimal       @default(0)
+  totalAmount      Decimal      
+  currency         String       @default("XOF")
+  customerName     String
+  customerPhone    String
+  deliveryAddress  String?
+  notes            String?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  profile    Profile      @relation(fields: [profileId], references: [id], onDelete: Restrict)
+  items      OrderItem[]
+  payments   Payment[]
+
+  @@index([profileId])
+  @@index([status])
+  @@index([paymentStatus])
+}
+
+model OrderItem {
+  id           String   @id @default(cuid())
+  orderId      String
+  productId    String
+  productName  String
+  quantity     Int      @default(1)
+  unitPrice    Decimal  
+  totalPrice   Decimal  
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Payment {
+  id        String        @id @default(cuid())
+  orderId   String
+  provider  String
+  reference String?       @unique
+  amount    Decimal       
+  currency  String        @default("XOF")
+  status    PaymentStatus @default(PENDING)
+  paidAt    DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([status])
+}
+
+model Reservation {
+  id            String            @id @default(cuid())
+  profileId     String
+  productId     String
+  status        ReservationStatus  @default(PENDING)
+  reservedUntil DateTime?
+  depositAmount Decimal            @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@index([profileId])
+  @@index([productId])
+  @@index([status])
+}
+
+model TradeInRequest {
+  id                      String        @id @default(cuid())
+  profileId               String
+  status                  TradeInStatus @default(SUBMITTED)
+  clientDeviceBrand       String
+  clientDeviceModel       String
+  clientDeviceStorage     String?
+  clientDeviceCondition   String
+  clientDeviceBatteryHealth String?
+  clientDeviceNotes       String?
+  expectedValue           Decimal?      
+  currency                String        @default("XOF")
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  profile        Profile          @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  offer          TradeInOffer?
+  valuationReport ValuationReport?
+
+  @@index([profileId])
+  @@index([status])
+}
+
+model TradeInOffer {
+  id                String   @id @default(cuid())
+  tradeInRequestId   String   @unique
+  offeredCashAmount  Decimal? 
+  offeredProductId   String?
+  differenceAmount   Decimal? 
+  status             TradeInOfferStatus @default(PENDING)
+  sellerNotes        String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tradeInRequest TradeInRequest @relation(fields: [tradeInRequestId], references: [id], onDelete: Cascade)
+  offeredProduct Product?       @relation("TradeInOfferProduct", fields: [offeredProductId], references: [id], onDelete: SetNull)
+
+  @@index([offeredProductId])
+}
+
+model ValuationRule {
+  id                 String   @id @default(cuid())
+  name               String
+  deviceType         String
+  brandId            String?
+  modelName          String?
+  storage            String?
+  baseValue          Decimal  
+  conditionMultiplier Decimal   @default(1.00)
+  batteryMultiplier   Decimal   @default(1.00)
+  screenMultiplier    Decimal   @default(1.00)
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  brand Brand? @relation(fields: [brandId], references: [id], onDelete: SetNull)
+
+  @@index([deviceType])
+  @@index([brandId])
+  @@index([isActive])
+}
+
+model ValuationReport {
+  id              String          @id @default(cuid())
+  profileId       String?
+  tradeInRequestId String?        @unique
+  deviceBrand     String
+  deviceModel     String
+  deviceStorage   String?
+  deviceCondition String
+  batteryHealth   String?
+  estimatedMin    Decimal         
+  estimatedMax    Decimal         
+  currency        String          @default("XOF")
+  method          ValuationMethod @default(MANUAL)
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  profile        Profile?        @relation(fields: [profileId], references: [id], onDelete: SetNull)
+  tradeInRequest TradeInRequest?  @relation(fields: [tradeInRequestId], references: [id], onDelete: SetNull)
+
+  @@index([profileId])
+  @@index([method])
+}
+
+model Message {
+  id        String        @id @default(cuid())
+  profileId String?
+  subject   String
+  content   String
+  status    MessageStatus @default(UNREAD)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([profileId])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  profileId  String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  profile Profile? @relation(fields: [profileId], references: [id], onDelete: SetNull)
+
+  @@index([profileId])
+  @@index([entityType, entityId])
+}
