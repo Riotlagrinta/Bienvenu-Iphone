@@ -17,6 +17,7 @@
 
 /* Mode sombre */
 html[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #111111;
   --bg-soft: #1c1c1e;
   --surface: rgba(30, 30, 30, 0.72);
@@ -1185,13 +1186,35 @@ select {
 }
 
 .form-input::placeholder {
-  color: #aaa;
+  color: var(--muted);
+  opacity: 0.7;
 }
 
 .form-input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.12);
-  background: #fff;
+  box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.15);
+  background: var(--surface-strong);
+  color: var(--text);
+}
+
+select.form-input option {
+  background-color: var(--surface-strong);
+  color: var(--text);
+}
+
+/* Prise en charge de l'autofill navigateur en mode sombre */
+input.form-input:-webkit-autofill,
+input.form-input:-webkit-autofill:hover,
+input.form-input:-webkit-autofill:focus,
+textarea.form-input:-webkit-autofill,
+textarea.form-input:-webkit-autofill:hover,
+textarea.form-input:-webkit-autofill:focus,
+select.form-input:-webkit-autofill,
+select.form-input:-webkit-autofill:hover,
+select.form-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text) !important;
+  -webkit-box-shadow: 0 0 0px 1000px var(--surface-strong) inset !important;
+  transition: background-color 5000s ease-in-out 0s;
 }
 
 /* Erreur */
