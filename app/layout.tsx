@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   description:
     "Boutique premium d'appareils neufs et reconditionnés avec paiement local, réservation et échange.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/app-icon.png",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
